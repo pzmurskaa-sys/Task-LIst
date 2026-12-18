@@ -14,23 +14,32 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.7'
-      - name: Unzip project
-        run: unzip -o TaskList_v1.zip
+      - name: Find project (zip or plain files)
+        run: |
+          echo "Files in repo:"; find . -not -path "./.git/*" -maxdepth 3 | head -50
+          Z=$(find . -maxdepth 3 -iname "*.zip" -not -path "./.git/*" | head -1)
+          if [ -n "$Z" ]; then
+            echo "Found zip: $Z"
+            mkdir -p _proj && unzip -o "$Z" -d _proj
+          fi
+          S=$(find . -name settings.gradle -not -path "./.git/*" | head -1)
+          if [ -z "$S" ]; then echo "No project found"; exit 1; fi
+          echo "PROJ=$(dirname "$S")" >> $GITHUB_ENV
       - name: Download League Gothic font
         run: |
-          mkdir -p TaskList_v1/app/src/main/assets
-          F=TaskList_v1/app/src/main/assets/LeagueGothic.ttf
+          mkdir -p "$PROJ/app/src/main/assets"
+          F="$PROJ/app/src/main/assets/LeagueGothic.ttf"
           for U in \
             "https://github.com/google/fonts/raw/main/ofl/leaguegothic/LeagueGothic%5Bwdth%5D.ttf" \
             "https://github.com/theleagueof/league-gothic/raw/master/webfonts/leaguegothic-regular-webfont.ttf" \
             "https://github.com/theleagueof/league-gothic/raw/master/static/TTF/LeagueGothic-Regular.ttf"; do
             curl -fL "$U" -o "$F" && [ -s "$F" ] && echo "font ok: $U" && break
           done
-          ls -la TaskList_v1/app/src/main/assets
+          ls -la "$PROJ/app/src/main/assets"
       - name: Build
-        working-directory: TaskList_v1
+        working-directory: ${{ env.PROJ }}
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: TaskList_v1
-          path: TaskList_v1/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJ }}/app/build/outputs/apk/debug/app-debug.apk
